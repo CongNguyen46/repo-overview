@@ -86,14 +86,39 @@ see a one-time prompt for the scanner. Choose "don't ask again" to allow it perm
 
 ## Installation
 
-Test locally:
+### From the marketplace (recommended)
+
+In Claude Code, run:
+
+```
+/plugin install repo-overview --marketplace CongNguyen46/repo-overview
+```
+
+On Claude Code versions before 2.1.275, use the two-step form instead:
+
+```
+/plugin marketplace add CongNguyen46/repo-overview
+/plugin install repo-overview@repo-overview
+```
+
+`/overview` is then available in every session, with no flags needed.
+
+- **Update:** `/plugin marketplace update repo-overview`
+- **Uninstall:** `/plugin uninstall repo-overview@repo-overview`
+- **From a terminal:** the same commands work outside a session, e.g. `claude plugin install repo-overview --marketplace CongNguyen46/repo-overview`
+
+### Locally (for testing or development)
+
+Clone the repo and load it for a single session:
 
 ```bash
 git clone https://github.com/CongNguyen46/repo-overview.git
-claude --plugin-dir ./repo-overview
+cd /path/to/the/project/you/want/to/explore
+claude --plugin-dir /path/to/repo-overview
 ```
 
-Or add it to a marketplace and install it with `/plugin install repo-overview@<marketplace>`.
+`--plugin-dir` only lasts for that session, and edits to the clone take effect the next time
+you start Claude.
 
 ## Requirements
 
@@ -105,7 +130,9 @@ Or add it to a marketplace and install it with `/plugin install repo-overview@<m
 
 ```
 repo-overview/
-├── .claude-plugin/plugin.json
+├── .claude-plugin/
+│   ├── plugin.json               # plugin manifest
+│   └── marketplace.json          # lets /plugin install it from GitHub
 ├── LICENSE
 ├── agents/
 │   └── repo-explorer.md          # read-only deep-architecture explorer

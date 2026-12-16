@@ -12,6 +12,9 @@ topic or file is given).
 ## Formatting rules
 
 - **Terminal first.** Keep tables to 2–4 columns and lines under about 100 characters.
+- **Table headers.** Give every table a real header row (e.g. `| Item | Details |`), never a
+  blank one: terminals draw a blank header as an empty row. Translate the headers when the
+  report is in another language.
 - **File paths.** Write them as `path/to/file.ts`. Add `:line` when pointing at a specific spot.
 - **Inferences.** Mark anything not stated in a file as *(inferred)*. Never present a guess as fact.
 - **Commands.**
@@ -37,7 +40,7 @@ topic or file is given).
 
 ## At a glance
 
-| | |
+| Item | Details |
 |---|---|
 | **Type** | <web app / API service / library / CLI / mobile app / monorepo of N packages / ...> |
 | **Languages** | <Top 3–4 by code_share, e.g. TypeScript 96% · CSS 3%> |

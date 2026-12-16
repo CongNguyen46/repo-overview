@@ -1,0 +1,25 @@
+{
+  "name": "repo-overview",
+  "owner": {
+    "name": "CongNguyen46",
+    "url": "https://github.com/CongNguyen46"
+  },
+  "metadata": {
+    "description": "Claude Code plugin that gives a structured overview of any repository with /overview.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "repo-overview",
+      "source": "./",
+      "description": "Get a structured overview of any repository with /overview: purpose, languages and stack, folder structure and architecture, and how to install, build, run, test and ship it.",
+      "version": "0.1.0",
+      "author": {
+        "name": "CongNguyen46"
+      },
+      "homepage": "https://github.com/CongNguyen46/repo-overview",
+      "keywords": ["overview", "onboarding", "codebase", "architecture", "documentation"],
+      "category": "development"
+    }
+  ]
+}
