@@ -15,6 +15,10 @@ SCAN="$ROOT/skills/overview/scripts/scan-repo.sh"
 WORK="$(mktemp -d 2>/dev/null || mktemp -d -t scantest)"
 trap 'rm -rf "$WORK"' EXIT
 
+# Build fixtures with git's defaults, not the developer's: a global signing
+# setting, hook path or excludes file would otherwise break or skew them.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
 PASS=0
 FAIL=0
 OUT=""
@@ -59,7 +63,15 @@ new_repo() {
   printf '%s' "$d"
 }
 
-commit_all() { ( cd "$1" && g add -A && g commit -qm fixture ) >/dev/null 2>&1; }
+# A fixture that fails to commit would make later checks fail for the wrong
+# reason, so stop with git's own error instead.
+commit_all() {
+  local err
+  if ! err="$( (cd "$1" && g add -A && g commit -qm fixture) 2>&1 )"; then
+    printf 'error: could not commit fixture %s:\n%s\n' "$1" "$err" >&2
+    exit 1
+  fi
+}
 
 # ------------------------------------------------------------------ fixtures
 echo "Building fixtures in $WORK"
