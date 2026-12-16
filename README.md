@@ -136,7 +136,7 @@ bash tests/check-manifests.sh  # plugin.json and marketplace.json agree (name, v
 claude plugin validate .       # Claude Code's own plugin checks
 ```
 
-CI runs all three on every push and pull request. The scanner tests run on both macOS
+CI runs all three on pushes to `main` and on pull requests. The scanner tests run on both macOS
 (bash 3.2, BSD tools) and Ubuntu (bash 5, GNU tools), and shellcheck lints the scripts.
 
 **Releasing a new version:** bump `version` in `.claude-plugin/plugin.json` and in both places

@@ -261,7 +261,7 @@ awk -F/ 'NF == 1' "$FILES" | sort | head -40 | or_none
 
 # ---------------------------------------------------------------- manifests
 section "Manifests and build files (depth <= 3)"
-MANIFEST_RE='(^|/)(package\.json|pnpm-workspace\.yaml|lerna\.json|nx\.json|turbo\.json|deno\.jsonc?|tsconfig\.json|pyproject\.toml|setup\.py|setup\.cfg|requirements[^/]*\.txt|Pipfile|environment\.ya?ml|go\.mod|go\.work|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|settings\.gradle(\.kts)?|[^/]+\.csproj|[^/]+\.sln|[^/]+\.fsproj|Gemfile|[^/]+\.gemspec|composer\.json|mix\.exs|pubspec\.yaml|Package\.swift|Podfile|[^/]+\.xcodeproj/project\.pbxproj|CMakeLists\.txt|Makefile|meson\.build|BUILD(\.bazel)?|WORKSPACE|MODULE\.bazel|stack\.yaml|[^/]+\.cabal|dune-project|build\.zig|Justfile|justfile|Taskfile\.ya?ml|Rakefile|Procfile|flake\.nix|shell\.nix|default\.nix|gradlew|mvnw)$'
+MANIFEST_RE='(^|/)(package\.json|pnpm-workspace\.yaml|lerna\.json|nx\.json|turbo\.json|deno\.jsonc?|tsconfig\.json|pyproject\.toml|setup\.py|setup\.cfg|requirements[^/]*\.txt|Pipfile|environment\.ya?ml|go\.mod|go\.work|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|settings\.gradle(\.kts)?|[^/]+\.csproj|[^/]+\.sln|[^/]+\.fsproj|Gemfile|[^/]+\.gemspec|composer\.json|mix\.exs|pubspec\.yaml|Package\.swift|Podfile|[^/]+\.xcodeproj/project\.pbxproj|CMakeLists\.txt|Makefile|meson\.build|BUILD(\.bazel)?|WORKSPACE|MODULE\.bazel|stack\.yaml|[^/]+\.cabal|dune-project|build\.zig|Justfile|justfile|Taskfile\.ya?ml|Rakefile|Procfile|flake\.nix|shell\.nix|default\.nix|gradlew|mvnw|\.claude-plugin/(plugin|marketplace)\.json)$'
 awk -F/ 'NF <= 4' "$FILES" | grep -E "$MANIFEST_RE" | by_depth > "$TMP/manifests"
 collapse < "$TMP/manifests" | head -40 | or_none
 N_PKG=$(grep -Ec '(^|/)(package\.json|pyproject\.toml|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|[^/]+\.csproj|composer\.json|pubspec\.yaml|mix\.exs)$' "$TMP/manifests" || true)
@@ -315,8 +315,17 @@ done
 
 # ---------------------------------------------------------------- entry points
 section "Entry point candidates"
+{
 grep -E '(^|/)(main|index|app|server|cli|__main__|manage|wsgi|asgi|program|Program|Main|Application|bootstrap)\.(ts|tsx|js|mjs|cjs|py|go|rs|java|kt|cs|rb|php|swift|dart|ex|c|cpp)$|(^|/)cmd/[^/]+/main\.go$|(^|/)src/(main|lib)\.rs$|(^|/)src/bin/[^/]+\.rs$|(^|/)bin/[^/]+$|(^|/)(app|pages)/(layout|page|_app|index)\.(tsx|jsx|ts|js)$' "$FILES" \
-  | awk -F/ 'NF <= 4' | by_depth | collapse | head -25 | or_none
+  | awk -F/ 'NF <= 4'
+# Claude Code plugins: skills, agents, commands and hooks are the entry points. Only in a
+# repo with a plugin manifest, since agents/*.md or commands/*.md are often plain docs.
+# One level deeper than above, to reach plugins/<name>/skills/<skill>/SKILL.md.
+if grep -qE '(^|/)\.claude-plugin/plugin\.json$' "$FILES"; then
+  grep -E '(^|/)skills/[^/]+/SKILL\.md$|(^|/)(agents|commands)/[^/]+\.md$|(^|/)hooks/hooks\.json$' "$FILES" \
+    | awk -F/ 'NF <= 5'
+fi
+} | by_depth | collapse | head -25 | or_none
 
 # ---------------------------------------------------------------- tests
 section "Tests"

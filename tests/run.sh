@@ -113,6 +113,35 @@ MONO="$(new_repo mono)"
 )
 commit_all "$MONO"
 
+# 2b. Claude Code plugin marketplace: a root plugin plus one nested under plugins/.
+PLUGIN="$(new_repo plugin)"
+(
+  cd "$PLUGIN" || exit 1
+  mkdir -p .claude-plugin agents commands hooks plugins/extra/.claude-plugin plugins/extra/skills/lint
+  echo '{"name":"demo","version":"1.0.0"}' > .claude-plugin/plugin.json
+  echo '{"name":"demo-market","plugins":[]}' > .claude-plugin/marketplace.json
+  for k in alpha beta gamma delta; do
+    mkdir -p "skills/$k"
+    printf -- '---\nname: %s\n---\n' "$k" > "skills/$k/SKILL.md"
+  done
+  echo '# explorer' > agents/explorer.md
+  echo '# run' > commands/run.md
+  echo '{}' > hooks/hooks.json
+  echo '{"name":"extra"}' > plugins/extra/.claude-plugin/plugin.json
+  echo '# lint' > plugins/extra/skills/lint/SKILL.md
+)
+commit_all "$PLUGIN"
+
+# 2c. Ordinary project whose agents/ folder is documentation, not a plugin.
+NOTPLUGIN="$(new_repo notplugin)"
+(
+  cd "$NOTPLUGIN" || exit 1
+  mkdir -p agents src
+  echo '# Support agents handbook' > agents/handbook.md
+  echo 'print("hi")' > src/main.py
+)
+commit_all "$NOTPLUGIN"
+
 # 3. Plain folder (no git) with dependency and virtualenv folders.
 PLAIN="$WORK/plain"
 mkdir -p "$PLAIN/src" "$PLAIN/node_modules/dep" "$PLAIN/venv"
@@ -184,6 +213,27 @@ has   "monorepo is signaled" "monorepo signal: 6 package manifests found"
 has   "root scripts are listed first" "package.json:"
 has_re "JSON gets a share but no code_share" "^JSON .* -$"
 has_re "TypeScript code_share is 100% (JSON excluded)" "^TypeScript +5 +5 .* 100\.0%$"
+
+echo
+echo "Claude Code plugins"
+scan "$PLUGIN"
+MANI="$(section_of 'Manifests and build files')"
+ENTRY="$(section_of 'Entry point candidates')"
+printf '%s\n' "$MANI" | grep -qx '.claude-plugin/plugin.json' \
+  && ok "plugin.json is a manifest" || fail "plugin.json is a manifest" "got: $MANI"
+printf '%s\n' "$MANI" | grep -qx '.claude-plugin/marketplace.json' \
+  && ok "marketplace.json is a manifest" || fail "marketplace.json is a manifest" "got: $MANI"
+printf '%s\n' "$MANI" | grep -qx 'plugins/extra/.claude-plugin/plugin.json' \
+  && ok "nested plugin.json is a manifest" || fail "nested plugin.json is a manifest" "got: $MANI"
+for want in 'skills/*/SKILL.md  (x4)' agents/explorer.md commands/run.md hooks/hooks.json plugins/extra/skills/lint/SKILL.md; do
+  printf '%s\n' "$ENTRY" | grep -qxF -- "$want" \
+    && ok "entry point: $want" || fail "entry point: $want" "got: $ENTRY"
+done
+scan "$NOTPLUGIN"
+ENTRY="$(section_of 'Entry point candidates')"
+printf '%s\n' "$ENTRY" | grep -qF agents/handbook.md \
+  && fail "agents/*.md is not an entry point without a plugin manifest" "got: $ENTRY" \
+  || ok "agents/*.md is not an entry point without a plugin manifest"
 
 echo
 printf 'Passed: %d  Failed: %d\n' "$PASS" "$FAIL"
