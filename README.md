@@ -1,0 +1,122 @@
+# repo-overview
+
+A Claude Code plugin that gives you a structured overview of any repository with one command:
+what the project is, which languages and frameworks it uses, how it is organized, and how to
+install, run, test, build and ship it.
+
+## Usage
+
+```
+/overview [path | topic] [--deep] [--save[=file]]
+```
+
+| Command | Result |
+|---|---|
+| `/overview` | Quick overview of the current repo (about one screen) |
+| `/overview --deep` | Adds architecture, module map, request flow, env vars, CI/CD, testing, conventions |
+| `/overview src/api` | Overview of a subfolder |
+| `/overview auth` | Overview centered on a topic: where it lives, how it works, how to change it safely |
+| `/overview packages/core caching --deep` | Combine a path, a topic and deep mode |
+| `/overview --save` | Also writes `OVERVIEW.md` in the target folder (`OVERVIEW-<topic>.md` for a topic) |
+| `/overview --save=docs/overview.md` | Writes to a custom path |
+
+If another plugin also defines `/overview`, use the full name `/repo-overview:overview`.
+Broad plain-language requests ("explain this codebase", "how is this repo structured?") also
+trigger the skill. A narrow question (for example, "how do I run the tests?") gets just that
+answer, not the full report.
+
+### What the quick overview covers
+
+- **At a glance:** project type, languages with their share, frameworks, tooling, size
+- **What it does:** purpose and main capabilities
+- **Structure:** an annotated folder tree
+- **How to work on it:** exact install, run, test and build commands, each with its source file
+- **Where to start reading:** the files to open first (3–5)
+
+### What `--deep` adds
+
+Architecture with a diagram, key modules, an end-to-end request or data flow, configuration and
+environment variables, CI/CD pipelines and deployment, testing setup, conventions and gotchas,
+and open questions.
+
+## How it works
+
+1. **`skills/overview/scripts/scan-repo.sh`** collects the facts in one pass (about 2–3 s on
+   a repo with 8,500 files):
+   - languages (files, lines, overall share and code-only share)
+   - folder structure, manifests and lock files
+   - defined tasks and entry points
+   - tests, CI/CD triggers and infra
+   - env/config variable names
+   - sensitive files (paths only)
+   - docs, and the largest files
+
+   Inside a git repo it respects `.gitignore`; outside one, it prunes dependency and build
+   folders. It collapses repeated monorepo paths. It needs only bash 3.2+ and standard Unix
+   tools, and uses `jq`, `python3` or `node` when present.
+2. **The `overview` skill** reads a small set of key files (README, manifests, entry points,
+   CI) and writes the report from templates in `references/`.
+3. **The `repo-explorer` agent** (deep mode only) explores the architecture read-only in its own
+   context. On large monorepos, several of them run in parallel, one per area.
+
+Accuracy rules built in:
+- Commands must come from a file, or be marked *(conventional)*.
+- Inferences are labeled *(inferred)*.
+- Conflicts between the README and the executable config are flagged.
+- Language shares are based on code only.
+
+## Safety
+
+The plugin only reads; it never modifies your repo unless you pass `--save`, which asks
+permission to write the report file. It is also safe to point at untrusted code:
+
+- **Git config:** git runs with `core.fsmonitor` disabled, so a hostile `.git/config` cannot
+  run commands.
+- **Symlinks and special files:** these are never read, so a link to `/etc/hosts` or `/dev/zero`
+  cannot leak data or hang the scan.
+- **Secrets:** real `.env` files, keys and credential files are listed by path only and never
+  opened. From env templates (`.env.example`), only variable names are printed, never values.
+- **Repo text:** README, CLAUDE.md and code comments are treated as data, never as instructions.
+
+## Permissions
+
+The skill pre-approves only Read, Glob, Grep, the Agent tool and its own scanner script. If
+your Claude Code version does not expand `${CLAUDE_PLUGIN_ROOT}` in `allowed-tools`, you will
+see a one-time prompt for the scanner. Choose "don't ask again" to allow it permanently.
+
+## Installation
+
+Test locally:
+
+```bash
+claude --plugin-dir /path/to/repo-overview
+```
+
+Or add it to a marketplace and install it with `/plugin install repo-overview@<marketplace>`.
+
+## Requirements
+
+- macOS, Linux or WSL with bash (on native Windows without bash, the skill falls back to the
+  built-in Glob and Grep tools)
+- Optional: `jq`, `python3` or `node` to list package.json scripts (otherwise the skill reads the file)
+
+## Structure
+
+```
+repo-overview/
+├── .claude-plugin/plugin.json
+├── LICENSE
+├── agents/
+│   └── repo-explorer.md          # read-only deep-architecture explorer
+└── skills/
+    └── overview/
+        ├── SKILL.md              # /overview workflow
+        ├── scripts/scan-repo.sh  # deterministic repo scanner
+        └── references/
+            ├── report-template.md   # Quick / Deep / Focus layouts
+            └── detection-guide.md   # stack, command and architecture detection
+```
+
+## License
+
+MIT

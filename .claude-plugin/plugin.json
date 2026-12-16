@@ -1,0 +1,7 @@
+{
+  "name": "repo-overview",
+  "version": "0.1.0",
+  "description": "Get a structured overview of any repository with /overview: purpose, languages and stack, folder structure and architecture, and how to install, build, run, test and ship it.",
+  "keywords": ["overview", "onboarding", "codebase", "architecture", "documentation"],
+  "license": "MIT"
+}
