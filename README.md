@@ -9,12 +9,13 @@ install, run, test, build and ship it.
 ## Usage
 
 ```
-/overview [path | topic] [--deep] [--save[=file]]
+/overview [path | topic] [--deep | --brief] [--save[=file]]
 ```
 
 | Command | Result |
 |---|---|
 | `/overview` | Quick overview of the current repo (about one screen) |
+| `/overview --brief` | Just the At a glance table and the install, run, test and build commands |
 | `/overview --deep` | Adds architecture, module map, request flow, env vars, CI/CD, testing, conventions |
 | `/overview src/api` | Overview of a subfolder |
 | `/overview auth` | Overview centered on a topic: where it lives, how it works, how to change it safely |
@@ -26,6 +27,13 @@ If another plugin also defines `/overview`, use the full name `/repo-overview:ov
 Broad plain-language requests ("explain this codebase", "how is this repo structured?") also
 trigger the skill. A narrow question (for example, "how do I run the tests?") gets just that
 answer, not the full report.
+
+### Report language
+
+The report is written in the language you write in. With a bare `/overview` in a fresh session,
+it uses Claude Code's configured response language if one is set, otherwise the language of the
+repo's README, and English when that is unclear. Paths, commands and code names are never
+translated.
 
 ### What the quick overview covers
 
@@ -162,7 +170,7 @@ repo-overview/
         ├── SKILL.md              # /overview workflow
         ├── scripts/scan-repo.sh  # deterministic repo scanner
         └── references/
-            ├── report-template.md   # Quick / Deep / Focus layouts
+            ├── report-template.md   # Brief / Quick / Deep / Focus layouts
             └── detection-guide.md   # stack, command and architecture detection
 ```
 

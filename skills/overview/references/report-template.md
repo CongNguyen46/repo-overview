@@ -1,7 +1,7 @@
 # Overview Report Templates
 
-There are three layouts: **Quick** (the default), **Deep** (`--deep`) and **Focus** (when a
-topic or file is given).
+There are four layouts: **Quick** (the default), **Brief** (`--brief`), **Deep** (`--deep`) and
+**Focus** (when a topic or file is given).
 - Fill sections from evidence only.
 - If a section has nothing real to say, drop it rather than padding it. State what is missing
   in one line, for example "No CI configuration found."
@@ -27,7 +27,10 @@ topic or file is given).
   Mention docs or config only when they dominate the repo.
 - **Diagrams.** In the terminal, use ASCII boxes and arrows, at most 80 columns wide. In a saved
   file (`--save`), use a Mermaid `flowchart` block instead.
-- **Length.** Quick mode targets about one screen (≈40–70 lines). Deep mode may run 150–300 lines.
+- **Length.** Brief mode targets ≈15–25 lines. Quick mode targets about one screen (≈40–70 lines).
+  Deep mode may run 150–300 lines.
+- **Language.** Use the report language chosen in SKILL.md Step 5. Never translate paths,
+  commands, code identifiers, or package and framework names.
 
 ---
 
@@ -82,6 +85,41 @@ Node BFF that proxies a REST backend" *(inferred)* if not documented.>
 3. `<file>` — <why>
 <Up to 5 entries; 3 is fine for small repos.>
 ````
+
+---
+
+## Brief layout
+
+For when the reader only needs to know what the project is and how to run it. Use the Quick
+layout's title line, **At a glance** table and **How to work on it** section, with the same
+formatting rules, and nothing else:
+
+````markdown
+# <Project name>
+
+> <One sentence: what it is and who it is for.>
+
+## At a glance
+
+<The Quick layout's table, unchanged.>
+
+## How to work on it
+
+<The Quick layout's command block with sources, and its one prerequisites line.>
+````
+
+With a focus topic, add one table after **At a glance**, built from the Grep hit counts only:
+
+````markdown
+## Where <topic> lives
+
+| File / folder | Hits |
+|---|---|
+| `<path>` | <N> |
+````
+
+Keep it to the top 3–5 rows. Then end with one line pointing to the full Focus report:
+`/overview <topic>`.
 
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: overview
 description: This skill should be used when the user runs "/overview" or asks for a broad orientation to a repository or folder, such as "give me an overview of this repo", "explain this codebase", "what does this project do", "how is this repo structured", "onboard me to this code", or "summarize the architecture of src/api". Produces a structured report covering purpose, languages and stack, structure and architecture, and the dev workflow (install, run, test, build, CI/CD). Not for narrow questions about a single file, function, bug or command.
-argument-hint: "[path | topic] [--deep] [--save[=file]]"
+argument-hint: "[path | topic] [--deep | --brief] [--save[=file]]"
 allowed-tools: Read, Glob, Grep, Agent, Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/overview/scripts/scan-repo.sh:*)
 ---
 
@@ -32,6 +32,7 @@ Classify the tokens:
 | Token | Meaning |
 |---|---|
 | `--deep` | Deep mode |
+| `--brief` | Brief mode: only the At a glance table and the commands |
 | `--save` / `--save=<file>` | Also write the report to a file (Step 6) |
 | Any other `--flag` | Unknown: mention it in one line and ignore it |
 | Everything else | Path or topic, resolved with the scanner (below) |
@@ -52,13 +53,15 @@ bash ${CLAUDE_PLUGIN_ROOT}/skills/overview/scripts/scan-repo.sh --classify <toke
   target folder; the folder name already sets the focus.
 
 Defaults: target = current directory, quick mode, no focus, print only.
+If both `--deep` and `--brief` are given, they conflict: say so in one line and use brief mode.
 
 ### Invoked from a plain-language request (`$ARGUMENTS` empty, no `/overview`)
 
 Take the target and focus from the user's words ("how is src/api structured" → target
 `src/api`). If the request asks for one aspect only (e.g. "how do I run the tests?"), answer
 just that section from the scan and its source files, cite them, and skip the full report.
-Use deep mode only when the user asks for depth ("in detail", "full architecture").
+Use deep mode only when the user asks for depth ("in detail", "full architecture"), and brief
+mode when they ask for just the essentials ("quick summary", "tl;dr", "just the basics").
 
 ## Step 2 — Run the scan
 
@@ -105,6 +108,13 @@ For classifying the project, identifying frameworks, inferring commands or namin
 architectural style, read the **detection guide** (short; read it whole the first time it is needed).
 
 ## Step 4 — Mode-specific work
+
+### Brief mode (`--brief`)
+
+Stop reading early: the scan, the README, the root manifest and one CI workflow (to confirm the
+commands) are enough, about 3–4 reads. Fill the **Brief layout** from the templates file. With a
+focus topic, also Grep for it (as in Focus topic, step 2) and add the layout's **Where it lives**
+table, without reading the matching files.
 
 ### Quick mode (default)
 
@@ -162,6 +172,17 @@ scoped to the topic. Pass the topic to repo-explorer.
 
 ## Step 5 — Write the report
 
+**Report language.** Write the report in the first of these that applies:
+1. The language the user writes in: their words in this request or, for a bare `/overview`,
+   their earlier messages in the session.
+2. The response language set for the session, if Claude Code has one configured.
+3. The main language of the repo's README and docs.
+4. English, when none of the above gives a clear answer (for example, mixed-language docs).
+
+In every language, keep code identifiers, file paths, commands, and package and framework names
+exactly as they appear in the repo. Translate table headers and the layout's section headings.
+In deep mode the repo-explorer output may be in another language: translate it while merging.
+
 - Follow the layout and formatting rules in the templates file. Example names and diagrams in
   the templates are illustrative: replace them with the repo's real components.
 - Print the report as the response: plain Markdown, no narration of the process.
@@ -193,13 +214,14 @@ Before answering, check:
 - [ ] The "what it does" sentence names the domain, or marks the domain *(inferred)* when the docs do not state it.
 - [ ] Every command comes from a file, or is marked *(conventional)*.
 - [ ] Language claims use `code_share`, not `share`, and match the manifests.
-- [ ] The Structure section states the architectural style, even in quick mode.
-- [ ] Quick mode fits on about one screen; deep mode has no padded sections.
+- [ ] The Structure section states the architectural style, even in quick mode (brief mode has no Structure section).
+- [ ] Brief mode stays at about 15–25 lines; quick mode fits on about one screen; deep mode has no padded sections.
+- [ ] The report language follows the order in Step 5, and paths, commands and identifiers are untranslated.
 - [ ] Gaps are stated ("No tests found", "No CI configured") rather than hidden.
 
 ## Additional resources
 
-- **`references/report-template.md`**: Quick, Deep and Focus layouts, formatting rules, saved-file marker.
+- **`references/report-template.md`**: Brief, Quick, Deep and Focus layouts, formatting rules, saved-file marker.
 - **`references/detection-guide.md`**: evidence priority, project-type and framework signals, package managers, command inference, architecture patterns, CI/CD reading, env-var discovery, traps.
 - **`scripts/scan-repo.sh`**: the deterministic, read-only scanner (bash 3.2+; uses jq, python3 or node when present).
 - **`repo-overview:repo-explorer` agent**: read-only deep explorer for `--deep` mode.
