@@ -89,7 +89,8 @@ see a one-time prompt for the scanner. Choose "don't ask again" to allow it perm
 Test locally:
 
 ```bash
-claude --plugin-dir /path/to/repo-overview
+git clone https://github.com/CongNguyen46/repo-overview.git
+claude --plugin-dir ./repo-overview
 ```
 
 Or add it to a marketplace and install it with `/plugin install repo-overview@<marketplace>`.
