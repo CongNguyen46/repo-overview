@@ -334,7 +334,7 @@ grep -E '^\.github/workflows/[^/]+\.ya?ml$' "$FILES" | head -10 | while IFS= rea
   NAME=$(grep -m1 -E '^name:' "$wf" 2>/dev/null | sed 's/^name:[ ]*//')
   # Trigger keys: inline "on: push" / "on: [push, pull_request]", or keys indented under "on:".
   ON=$(awk '
-    /^"?on"?:/ { on = 1; sub(/^"?on"?:[ ]*/, ""); gsub(/[][,]/, " "); if ($0 ~ /[a-z]/) { print; exit } next }
+    /^"?on"?:/ { on = 1; sub(/^"?on"?:[ ]*/, ""); gsub(/[][,]/, " "); gsub(/[ \t]+/, " "); sub(/^ /, ""); sub(/ $/, ""); if ($0 ~ /[a-z]/) { print; exit } next }
     on && /^[^ \t#]/ { exit }
     on && ind == "" && /^[ \t]+[a-z_]+:?/ { match($0, /^[ \t]+/); ind = RLENGTH }
     on && /^[ \t]+[a-z_]+:?/ { match($0, /^[ \t]+/); if (RLENGTH == ind) { k = $1; sub(/:.*/, "", k); printf "%s ", k } }

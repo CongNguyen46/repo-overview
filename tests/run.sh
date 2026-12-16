@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Regression tests for skills/overview/scripts/scan-repo.sh.
+#
+# Usage: bash tests/run.sh
+#
+# Builds small fixture repositories in a temp directory, runs the scanner on each,
+# and checks its output. It covers the security properties (untrusted git config,
+# symlinks, secret values) as well as correctness edge cases. Works with bash 3.2
+# (macOS) and GNU or BSD userland; needs git.
+
+set -u
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SCAN="$ROOT/skills/overview/scripts/scan-repo.sh"
+WORK="$(mktemp -d 2>/dev/null || mktemp -d -t scantest)"
+trap 'rm -rf "$WORK"' EXIT
+
+PASS=0
+FAIL=0
+OUT=""
+
+ok()   { PASS=$((PASS + 1)); printf '  ok    %s\n' "$1"; }
+fail() { FAIL=$((FAIL + 1)); printf '  FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '        %s\n' "$2"; }
+
+# Run the scanner with a watchdog (macOS has no `timeout`). Sets OUT and RC.
+scan() {
+  local out="$WORK/out.$$" limit=30 waited=0 pid
+  bash "$SCAN" "$@" > "$out" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$limit" ]; then
+      kill "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
+      OUT="$(cat "$out")"
+      RC=124
+      return
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  wait "$pid"
+  RC=$?
+  OUT="$(cat "$out")"
+}
+
+has()     { printf '%s\n' "$OUT" | grep -qF -- "$2" && ok "$1" || fail "$1" "expected to find: $2"; }
+lacks()   { printf '%s\n' "$OUT" | grep -qF -- "$2" && fail "$1" "must not contain: $2" || ok "$1"; }
+has_re()  { printf '%s\n' "$OUT" | grep -qE -- "$2" && ok "$1" || fail "$1" "expected to match: $2"; }
+
+# Print one "## <name>" section of OUT.
+section_of() { printf '%s\n' "$OUT" | awk -v s="## $1" 'index($0, s) == 1 { on = 1; next } /^## / { on = 0 } on'; }
+
+g() { git -c user.name=test -c user.email=test@example.com -c init.defaultBranch=main -c core.fsmonitor=false "$@"; }
+
+new_repo() {
+  local d="$WORK/$1"
+  mkdir -p "$d"
+  ( cd "$d" && g init -q . )
+  printf '%s' "$d"
+}
+
+commit_all() { ( cd "$1" && g add -A && g commit -qm fixture ) >/dev/null 2>&1; }
+
+# ------------------------------------------------------------------ fixtures
+echo "Building fixtures in $WORK"
+
+# 1. Hostile repo: payloads that a careless scanner would trigger or leak.
+HOSTILE="$(new_repo hostile)"
+(
+  cd "$HOSTILE" || exit 1
+  mkdir -p "a b" env/conf src .github/workflows
+  echo '{"scripts":{"dev":"vite","test":"vitest run"}}' > "a b/package.json"
+  echo 'export const x = 1' > env/conf/index.ts
+  ln -s /dev/zero big.js
+  ln -s /etc/hosts .nvmrc
+  printf 'export API_TOKEN=tok_value_should_not_print\nDB_URL=postgres://user:pw@host/db\n' > .env.example
+  echo 'SECRET=hunter2_should_not_print' > .env
+  echo 'class FooTest {}' > src/FooTest.java
+  echo 'class Latest {}' > src/latest.java
+  printf 'name: CI\non:\n    push:\n      branches: [main]\n    pull_request:\n' > .github/workflows/ci.yml
+  printf 'name: Nightly\non: [schedule, workflow_dispatch]\n' > .github/workflows/nightly.yml
+  echo 'scratch/' > .gitignore
+  mkdir -p scratch && echo 'print(1)' > scratch/main.py
+)
+commit_all "$HOSTILE"
+# Set the payload only after committing, so building the fixture never runs it.
+( cd "$HOSTILE" && git config core.fsmonitor "touch '$WORK/PWNED'" )
+
+# 2. Monorepo with repeated package layouts.
+MONO="$(new_repo mono)"
+(
+  cd "$MONO" || exit 1
+  echo '{"name":"root","private":true,"scripts":{"build":"turbo run build"}}' > package.json
+  echo 'packages: ["packages/*"]' > pnpm-workspace.yaml
+  for p in alpha beta gamma delta epsilon; do
+    mkdir -p "packages/$p/src"
+    echo "{\"name\":\"$p\"}" > "packages/$p/package.json"
+    echo "export const $p = 1" > "packages/$p/src/index.ts"
+  done
+  printf '{\n  "a": 1,\n  "b": 2,\n  "c": 3,\n  "d": 4\n}\n' > data.json
+)
+commit_all "$MONO"
+
+# 3. Plain folder (no git) with dependency and virtualenv folders.
+PLAIN="$WORK/plain"
+mkdir -p "$PLAIN/src" "$PLAIN/node_modules/dep" "$PLAIN/venv"
+echo 'print("hi")' > "$PLAIN/src/main.py"
+echo 'module.exports = 1' > "$PLAIN/node_modules/dep/index.js"
+touch "$PLAIN/venv/pyvenv.cfg"
+echo 'x = 1' > "$PLAIN/venv/site.py"
+
+# 4. Empty folder.
+EMPTY="$WORK/empty"
+mkdir -p "$EMPTY"
+
+# ------------------------------------------------------------------ tests
+echo
+echo "Security"
+scan "$HOSTILE"
+[ "$RC" -ne 124 ] && ok "finishes despite a symlink to /dev/zero" || fail "finishes despite a symlink to /dev/zero" "scanner timed out"
+[ "$RC" -eq 0 ] && ok "exits 0 on the hostile repo" || fail "exits 0 on the hostile repo" "exit code $RC"
+[ ! -e "$WORK/PWNED" ] && ok "repo git config (core.fsmonitor) is never executed" || fail "repo git config (core.fsmonitor) is never executed" "payload ran"
+lacks "symlinked .nvmrc -> /etc/hosts is not read" "localhost"
+lacks "real .env value is never printed" "hunter2_should_not_print"
+lacks "env template values are never printed (1)" "tok_value_should_not_print"
+lacks "env template values are never printed (2)" "postgres://"
+has   "committed .env is flagged as tracked" ".env  [tracked in git]"
+
+echo
+echo "Correctness (hostile repo)"
+has   "env template variable names are listed, export prefix handled" "API_TOKEN DB_URL"
+has   "package.json in a path with spaces is read" "a b/package.json:"
+has   "scripts from that package.json are listed" "test: vitest run"
+has_re "source in env/ (not a virtualenv) is counted" "^TypeScript +1 "
+TESTS="$(section_of Tests)"
+printf '%s\n' "$TESTS" | grep -q 'test-like files: 1$' \
+  && ok "FooTest.java is a test; latest.java is not" \
+  || fail "FooTest.java is a test; latest.java is not" "got: $(printf '%s\n' "$TESTS" | head -1)"
+has   "indented workflow triggers are parsed" "ci.yml -> name: CI | triggers: push pull_request"
+has   "inline workflow triggers are parsed" "nightly.yml -> name: Nightly | triggers: schedule workflow_dispatch"
+lacks "gitignored folder is excluded from a whole-repo scan" "scratch/"
+
+echo
+echo "Targets and modes"
+scan "$HOSTILE/scratch"
+has   "gitignored target falls back to find" "listing: find (target is gitignored or untracked)"
+has   "gitignored target still finds its files" "files_scanned: 1 "
+scan --classify "$HOSTILE/src" "$HOSTILE/src/FooTest.java" "$WORK/nope" "$HOSTILE/a b"
+has   "--classify reports a directory" "dir	$HOSTILE/src"
+has   "--classify reports a file" "file	$HOSTILE/src/FooTest.java"
+has   "--classify reports a missing path" "none	$WORK/nope"
+has   "--classify handles spaces" "dir	$HOSTILE/a b"
+scan "$WORK/does-not-exist"
+[ "$RC" -eq 1 ] && ok "missing target exits 1" || fail "missing target exits 1" "exit code $RC"
+has   "missing target explains the error" "error: not a directory"
+scan "$EMPTY"
+has   "empty target is reported" "No files found."
+
+echo
+echo "Non-git folder"
+scan "$PLAIN"
+has   "non-git listing is labeled" "listing: find (no .gitignore filtering)"
+has   "only source counts (node_modules and venv excluded)" "files_scanned: 1 "
+has_re "python source is counted" "^Python +1 "
+
+echo
+echo "Monorepo"
+scan "$MONO"
+has   "repeated manifests are collapsed" "packages/*/package.json  (x5)"
+has   "repeated entry points are collapsed" "packages/*/src/index.ts  (x5)"
+has   "monorepo is signaled" "monorepo signal: 6 package manifests found"
+has   "root scripts are listed first" "package.json:"
+has_re "JSON gets a share but no code_share" "^JSON .* -$"
+has_re "TypeScript code_share is 100% (JSON excluded)" "^TypeScript +5 +5 .* 100\.0%$"
+
+echo
+printf 'Passed: %d  Failed: %d\n' "$PASS" "$FAIL"
+[ "$FAIL" -eq 0 ]

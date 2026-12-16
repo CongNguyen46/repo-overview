@@ -3,7 +3,6 @@ name: overview
 description: This skill should be used when the user runs "/overview" or asks for a broad orientation to a repository or folder, such as "give me an overview of this repo", "explain this codebase", "what does this project do", "how is this repo structured", "onboard me to this code", or "summarize the architecture of src/api". Produces a structured report covering purpose, languages and stack, structure and architecture, and the dev workflow (install, run, test, build, CI/CD). Not for narrow questions about a single file, function, bug or command.
 argument-hint: "[path | topic] [--deep] [--save[=file]]"
 allowed-tools: Read, Glob, Grep, Agent, Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/overview/scripts/scan-repo.sh:*)
-version: 0.1.0
 ---
 
 # Repository Overview

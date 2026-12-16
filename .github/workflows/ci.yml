@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS ships bash 3.2 and BSD tools; Ubuntu has bash 5 and GNU tools.
+        # The scanner must work on both.
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Scanner regression tests
+        run: /bin/bash tests/run.sh
+
+      - name: Manifests agree
+        run: bash tests/check-manifests.sh
+
+  lint:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Shellcheck (warnings and errors)
+        run: |
+          shellcheck --version
+          shellcheck -s bash -S warning skills/overview/scripts/scan-repo.sh tests/*.sh
+
+  validate:
+    name: Plugin validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Validate plugin and marketplace
+        env:
+          DISABLE_AUTOUPDATER: "1"
+        run: |
+          claude plugin validate .
+          claude plugin validate .claude-plugin/marketplace.json

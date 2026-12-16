@@ -1,5 +1,7 @@
 # repo-overview
 
+[![CI](https://github.com/CongNguyen46/repo-overview/actions/workflows/ci.yml/badge.svg)](https://github.com/CongNguyen46/repo-overview/actions/workflows/ci.yml)
+
 A Claude Code plugin that gives you a structured overview of any repository with one command:
 what the project is, which languages and frameworks it uses, how it is organized, and how to
 install, run, test, build and ship it.
@@ -126,6 +128,21 @@ you start Claude.
   built-in Glob and Grep tools)
 - Optional: `jq`, `python3` or `node` to list package.json scripts (otherwise the skill reads the file)
 
+## Development
+
+```bash
+bash tests/run.sh              # scanner regression tests (fixture repos, incl. security cases)
+bash tests/check-manifests.sh  # plugin.json and marketplace.json agree (name, version, source)
+claude plugin validate .       # Claude Code's own plugin checks
+```
+
+CI runs all three on every push and pull request. The scanner tests run on both macOS
+(bash 3.2, BSD tools) and Ubuntu (bash 5, GNU tools), and shellcheck lints the scripts.
+
+**Releasing a new version:** bump `version` in `.claude-plugin/plugin.json` and in both places
+in `.claude-plugin/marketplace.json` (`metadata.version` and `plugins[].version`). The manifest
+check fails if they disagree. Then tag the release with `claude plugin tag`.
+
 ## Structure
 
 ```
@@ -133,7 +150,11 @@ repo-overview/
 ├── .claude-plugin/
 │   ├── plugin.json               # plugin manifest
 │   └── marketplace.json          # lets /plugin install it from GitHub
+├── .github/workflows/ci.yml      # tests, shellcheck, plugin validate
 ├── LICENSE
+├── tests/
+│   ├── run.sh                    # scanner regression tests
+│   └── check-manifests.sh        # manifest consistency check
 ├── agents/
 │   └── repo-explorer.md          # read-only deep-architecture explorer
 └── skills/
