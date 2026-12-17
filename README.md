@@ -180,6 +180,23 @@ The skill pre-approves only Read, Glob, Grep, the Agent tool and its own scanner
 your Claude Code version does not expand `${CLAUDE_PLUGIN_ROOT}` in `allowed-tools`, you will
 see a one-time prompt for the scanner. Choose "don't ask again" to allow it permanently.
 
+## Editions
+
+The plugin comes in two editions with the same `/overview` command, reports and options:
+
+| | Full edition (this repo's root) | Directory edition (`directory-edition/`) |
+|---|---|---|
+| Install from | This GitHub repo's marketplace | The Claude plugin directory, once listed |
+| Collects facts with | `scan-repo.sh`: one fast pass, exact line counts, git-aware | Claude Code's Read, Glob and Grep only |
+| Runs shell commands | Only its own read-only scanner | None |
+| Committed secrets | Flags `.env` and key files committed to git | Can't see git history; flags ones `.gitignore` doesn't cover |
+| Hostile file names, symlinks | Guarded by the scanner (see [Safety](#safety)) | Relies on Claude Code's own tool checks |
+
+The directory accepts only Markdown, JSON and images from authors that are not Verified
+organizations, so its edition ships no scripts, tests or evals. Both editions share the agent,
+the report templates, the detection guide, `plugin.json` and the icon. `tests/check-directory-edition.sh`
+fails if those copies drift apart or if the edition holds anything the directory would refuse.
+
 ## Installation
 
 ### From the marketplace (recommended)
@@ -227,10 +244,11 @@ you start Claude.
 ```bash
 bash tests/run.sh              # scanner regression tests (fixture repos, incl. security cases)
 bash tests/check-manifests.sh  # plugin.json and marketplace.json agree (name, version, source)
+bash tests/check-directory-edition.sh  # directory edition: allowed files only, shared copies identical
 claude plugin validate .       # Claude Code's own plugin checks
 ```
 
-CI runs all three on pushes to `main` and on pull requests. The scanner tests run on both macOS
+CI runs all four on pushes to `main` and on pull requests. The scanner tests run on both macOS
 (bash 3.2, BSD tools) and Ubuntu (bash 5, GNU tools), and shellcheck lints the scripts.
 
 ### Evals
@@ -256,8 +274,10 @@ before a release or after changing SKILL.md or the templates. Results and an HTM
 to `evals/results/` (gitignored).
 
 **Releasing a new version:** bump `version` in `.claude-plugin/plugin.json` and in both places
-in `.claude-plugin/marketplace.json` (`metadata.version` and `plugins[].version`). The manifest
-check fails if they disagree. Then tag the release with `claude plugin tag`.
+in `.claude-plugin/marketplace.json` (`metadata.version` and `plugins[].version`), then copy
+`plugin.json` to `directory-edition/.claude-plugin/`. The checks fail if any of them disagree.
+After changing SKILL.md, make the same change in `directory-edition/skills/overview/SKILL.md`
+where it applies. Then tag the release with `claude plugin tag`.
 
 ## Structure
 
@@ -268,10 +288,13 @@ repo-overview/
 │   ├── marketplace.json          # lets /plugin install it from GitHub
 │   └── icon.png                  # plugin icon (512×512)
 ├── .github/workflows/ci.yml      # tests, shellcheck, plugin validate
+├── directory-edition/            # the edition submitted to the Claude plugin directory
+│   └── skills/overview/SKILL.md  # same workflow, facts from Read/Glob/Grep (other files shared)
 ├── LICENSE
 ├── tests/
 │   ├── run.sh                    # scanner regression tests
-│   └── check-manifests.sh        # manifest consistency check
+│   ├── check-manifests.sh        # manifest consistency check
+│   └── check-directory-edition.sh  # directory rules + shared files identical
 ├── evals/
 │   ├── run.sh                    # runs the eval suite (claude plugin eval)
 │   ├── fixtures/shop-api.sh      # builds the sample repo the cases run on

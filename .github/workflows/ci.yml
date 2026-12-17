@@ -32,6 +32,9 @@ jobs:
       - name: Manifests agree
         run: bash tests/check-manifests.sh
 
+      - name: Directory edition passes the directory's file rules
+        run: bash tests/check-directory-edition.sh
+
   lint:
     name: Shellcheck
     runs-on: ubuntu-latest
@@ -63,3 +66,4 @@ jobs:
         run: |
           claude plugin validate .
           claude plugin validate .claude-plugin/marketplace.json
+          claude plugin validate directory-edition
