@@ -239,7 +239,8 @@ echo
 echo "JSON readers (jq, then python3, then node)"
 # PATH that hides some tools: a folder of links to every other command on PATH.
 path_without() {
-  local hide=" $* " dir="$WORK/path-without-$(printf '%s-' "$@")" d f name
+  local hide=" $* " dir d f name
+  dir="$WORK/path-without-$(printf '%s-' "$@")"
   if [ ! -d "$dir" ]; then
     mkdir -p "$dir"
     local IFS=:
