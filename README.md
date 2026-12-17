@@ -195,8 +195,10 @@ The plugin comes in two editions with the same `/overview` command, reports and 
 The directory accepts only Markdown, JSON and images from authors that are not Verified
 organizations, so its edition ships no scripts, tests or evals. On a default macOS, Linux or
 WSL install the main session has no Glob or Grep tool, so the directory edition does its
-survey in the `repo-surveyor` agent, which gets them by listing them. Both editions share the agent,
-the report templates, the detection guide, `plugin.json` and the icon. `tests/check-directory-edition.sh`
+survey in the `repo-surveyor` agent, which gets them by listing them. Both editions share the
+`repo-explorer` agent, the report templates, the detection guide and `plugin.json`. The
+directory edition ships no images: the directory refuses a new plugin's images when any text
+names an image file, so its icon is set in the directory listing instead. `tests/check-directory-edition.sh`
 fails if those copies drift apart or if the edition holds anything the directory would refuse.
 
 ## Installation

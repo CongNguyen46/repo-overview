@@ -5,7 +5,9 @@
 #
 # The directory accepts only plain files from accounts that are not Verified organizations:
 # Markdown, text, JSON, YAML and images, no scripts, and skills whose allowed-tools are only
-# Read, Grep, Glob and LS. This mirrors those rules, so a change that the directory would
+# Read, Grep, Glob and LS. It also refuses a new plugin's images when any text names an image
+# file, so the edition ships no images at all (the icon is set in the directory's listing
+# instead). This mirrors those rules, so a change that the directory would
 # refuse fails here first. It also checks that the files the two editions share are still
 # identical, so a fix made in one edition is not forgotten in the other.
 
@@ -22,7 +24,6 @@ errors = []
 # Files the two editions share, byte for byte.
 SHARED = [
     ".claude-plugin/plugin.json",
-    ".claude-plugin/icon.png",
     "LICENSE",
     "agents/repo-explorer.md",
     "skills/overview/references/report-template.md",
@@ -51,7 +52,8 @@ for dirpath, dirnames, filenames in os.walk(ed):
             continue
         ext = os.path.splitext(name)[1].lower()
         data = open(path, "rb").read()
-        if ext in IMAGE_EXT:
+        if ext in IMAGE_EXT or ext in {".svg", ".woff", ".woff2", ".ttf", ".otf", ".eot"}:
+            errors.append("image or font (the directory edition ships none): " + rel)
             continue
         if ext not in TEXT_EXT and name != "LICENSE":
             errors.append("file type the directory refuses: " + rel)
