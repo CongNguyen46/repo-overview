@@ -236,6 +236,54 @@ printf '%s\n' "$ENTRY" | grep -qF agents/handbook.md \
   || ok "agents/*.md is not an entry point without a plugin manifest"
 
 echo
+echo "JSON readers (jq, then python3, then node)"
+# PATH that hides some tools: a folder of links to every other command on PATH.
+path_without() {
+  local hide=" $* " dir="$WORK/path-without-$(printf '%s-' "$@")" d f name
+  if [ ! -d "$dir" ]; then
+    mkdir -p "$dir"
+    local IFS=:
+    for d in $PATH; do
+      [ -d "$d" ] || continue
+      for f in "$d"/*; do
+        name="${f##*/}"
+        case "$hide" in *" $name "*) continue ;; esac
+        [ -x "$f" ] && [ ! -e "$dir/$name" ] && ln -s "$f" "$dir/$name"
+      done
+    done
+  fi
+  printf '%s' "$dir"
+}
+scan_with_path() { OUT="$(PATH="$1" bash "$SCAN" "$MONO" 2>&1)"; RC=$?; }
+# Guard against a test that passes by accident: the hidden tools must really be gone.
+hidden_ok() {
+  local p="$1" t; shift
+  for t in "$@"; do
+    if PATH="$p" command -v "$t" >/dev/null 2>&1; then
+      fail "PATH hides $t" "still found: $(PATH="$p" command -v "$t")"; return
+    fi
+  done
+  ok "PATH hides $*"
+}
+SCRIPT_LINE="  build: turbo run build"
+for reader in jq python3 node; do
+  if ! command -v "$reader" >/dev/null 2>&1; then
+    echo "  skip  $reader is not installed"
+    continue
+  fi
+  case "$reader" in
+    jq)      scan_with_path "$PATH" ;;
+    python3) P="$(path_without jq)"; hidden_ok "$P" jq; scan_with_path "$P" ;;
+    node)    P="$(path_without jq python3)"; hidden_ok "$P" jq python3; scan_with_path "$P" ;;
+  esac
+  has "package.json scripts are read with $reader" "$SCRIPT_LINE"
+done
+P="$(path_without jq python3 node)"; hidden_ok "$P" jq python3 node; scan_with_path "$P"
+[ "$RC" -eq 0 ] && ok "no JSON reader still scans" || fail "no JSON reader still scans" "exit code $RC"
+has   "no JSON reader says so" "(jq, python3 and node not found: read package.json directly)"
+lacks "no JSON reader prints no scripts" "$SCRIPT_LINE"
+
+echo
 echo "Temporary folder"
 # $TMPDIR unusable (as in a sandbox): fall back to another system folder and still scan.
 OLD_TMPDIR="${TMPDIR:-}"

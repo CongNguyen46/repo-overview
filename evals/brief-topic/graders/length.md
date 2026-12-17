@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: "(?:[^\\n]*\\n){39}"
+pattern: "(?:[^\\n]*\\n){43}"
 match: not_contains
 ---
-The brief topic report stays under 39 lines.
+The brief topic report stays under 43 lines.

@@ -232,7 +232,7 @@ Before answering, check:
 - [ ] Every command comes from a file, or is marked *(conventional)*.
 - [ ] Language claims use `code_share`, not `share`, and match the manifests.
 - [ ] The Structure section states the architectural style, even in quick mode (brief mode has no Structure section).
-- [ ] Brief mode stays at about 15–25 lines, even with a topic or file; quick mode fits on about one screen; deep mode has no padded sections.
+- [ ] Brief mode stays at about 20–30 lines (about 40 with a topic or file table); quick mode fits on about one screen; deep mode has no padded sections.
 - [ ] The report language follows the order in Step 5, and paths, commands and identifiers are untranslated.
 - [ ] Gaps are stated ("No tests found", "No CI configured") rather than hidden.
 
