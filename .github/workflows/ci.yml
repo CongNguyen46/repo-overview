@@ -45,7 +45,8 @@ jobs:
         run: |
           shellcheck --version
           shellcheck -s bash -S warning skills/overview/scripts/scan-repo.sh tests/*.sh \
-            evals/run.sh evals/fixtures/*.sh evals/*/scaffold.sh
+            evals/run.sh evals/run-directory.sh evals/fixtures/*.sh evals/*/scaffold.sh \
+            directory-edition-evals/*/scaffold.sh
 
   validate:
     name: Plugin validate

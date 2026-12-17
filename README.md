@@ -187,13 +187,15 @@ The plugin comes in two editions with the same `/overview` command, reports and 
 | | Full edition (this repo's root) | Directory edition (`directory-edition/`) |
 |---|---|---|
 | Install from | This GitHub repo's marketplace | The Claude plugin directory, once listed |
-| Collects facts with | `scan-repo.sh`: one fast pass, exact line counts, git-aware | Claude Code's Read, Glob and Grep only |
+| Collects facts with | `scan-repo.sh`: one fast pass, exact line counts, git-aware | Its `repo-surveyor` agent, with Read, Glob and Grep only |
 | Runs shell commands | Only its own read-only scanner | None |
 | Committed secrets | Flags `.env` and key files committed to git | Can't see git history; flags ones `.gitignore` doesn't cover |
 | Hostile file names, symlinks | Guarded by the scanner (see [Safety](#safety)) | Relies on Claude Code's own tool checks |
 
 The directory accepts only Markdown, JSON and images from authors that are not Verified
-organizations, so its edition ships no scripts, tests or evals. Both editions share the agent,
+organizations, so its edition ships no scripts, tests or evals. On a default macOS, Linux or
+WSL install the main session has no Glob or Grep tool, so the directory edition does its
+survey in the `repo-surveyor` agent, which gets them by listing them. Both editions share the agent,
 the report templates, the detection guide, `plugin.json` and the icon. `tests/check-directory-edition.sh`
 fails if those copies drift apart or if the edition holds anything the directory would refuse.
 
@@ -269,7 +271,9 @@ bash evals/run.sh --model sonnet            # all cases, 3 runs each (about $2 o
 bash evals/run.sh --case brief --runs 1     # one case, one run
 ```
 
-Each run is a real Claude session, so evals use model usage and are not part of CI. Run them
+`bash evals/run-directory.sh` runs 3 of these cases against the directory edition, with extra
+checks that it hands its survey to `repo-surveyor` and runs no shell commands (about $1 per run
+of all 3). Each run is a real Claude session, so evals use model usage and are not part of CI. Run them
 before a release or after changing SKILL.md or the templates. Results and an HTML report go
 to `evals/results/` (gitignored).
 
@@ -288,8 +292,10 @@ repo-overview/
 │   ├── marketplace.json          # lets /plugin install it from GitHub
 │   └── icon.png                  # plugin icon (512×512)
 ├── .github/workflows/ci.yml      # tests, shellcheck, plugin validate
+├── directory-edition-evals/      # eval cases for the directory edition (kept out of evals/)
 ├── directory-edition/            # the edition submitted to the Claude plugin directory
-│   └── skills/overview/SKILL.md  # same workflow, facts from Read/Glob/Grep (other files shared)
+│   ├── agents/repo-surveyor.md   # the fact survey, with Read/Glob/Grep
+│   └── skills/overview/SKILL.md  # same workflow, facts from the surveyor (other files shared)
 ├── LICENSE
 ├── tests/
 │   ├── run.sh                    # scanner regression tests
@@ -297,6 +303,7 @@ repo-overview/
 │   └── check-directory-edition.sh  # directory rules + shared files identical
 ├── evals/
 │   ├── run.sh                    # runs the eval suite (claude plugin eval)
+│   ├── run-directory.sh          # runs directory-edition-evals/ against the directory edition
 │   ├── fixtures/shop-api.sh      # builds the sample repo the cases run on
 │   └── <case>/                   # prompt.md, graders/, scaffold.sh
 ├── agents/
