@@ -24,7 +24,15 @@ FAIL=0
 OUT=""
 
 ok()   { PASS=$((PASS + 1)); printf '  ok    %s\n' "$1"; }
-fail() { FAIL=$((FAIL + 1)); printf '  FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '        %s\n' "$2"; }
+fail() {
+  FAIL=$((FAIL + 1)); printf '  FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '        %s\n' "$2"
+  # In GitHub Actions, also report it as an annotation, which anyone can read without
+  # access to the logs. Newlines would end the annotation early, so flatten them.
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    printf '::error title=%s::%s\n' "$(printf '%s' "$1" | tr '\n:,' '   ')" "$(printf '%s' "${2:-}" | tr '\n' ' ')"
+  fi
+  return 0
+}
 
 # Run the scanner with a watchdog (macOS has no `timeout`). Sets OUT and RC.
 scan() {
