@@ -53,6 +53,10 @@ fi
 trap 'rm -rf "$TMP"' EXIT
 FILES="$TMP/files"
 
+# Real env files, keys and credential stores: listed by path, never opened (not even to
+# count lines).
+SENSITIVE_RE='(^|/)\.env(\.[A-Za-z0-9_-]+)?$|(^|/)[^/]*\.(pem|key|p12|pfx|jks|keystore)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)(credentials|secrets?)(\.[a-z]+)?\.(json|ya?ml|toml)$|(^|/)\.npmrc$|(^|/)\.pypirc$'
+
 # Folders never worth scanning (dependencies, build output, caches).
 EXCLUDE_RE='(^|/)(node_modules|vendor|bower_components|\.git|dist|target|\.venv|__pycache__|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|\.gradle|\.idea|\.vscode|Pods|DerivedData|\.terraform|\.tox|\.mypy_cache|\.pytest_cache|coverage)/'
 # Generic names are excluded at the target root only when they are clearly not source:
@@ -89,10 +93,13 @@ collapse() {
 }
 
 # ---------------------------------------------------------------- file list
+# Repo paths come from an untrusted repo and may start with "-" or contain "=": never pass one
+# where a tool could read it as an option or an awk assignment. Use `--`, or `< "$f"`.
 list_with_find() {
   # Prune heavy folders instead of walking them; EXCLUDE_RE filters the rest.
   find . \( -name node_modules -o -name .git -o -name vendor -o -name target -o -name dist \
-         -o -name .venv -o -name __pycache__ -o -name .next -o -name Pods \) -prune \
+         -o -name .venv -o -name __pycache__ -o -name .next -o -name Pods -o -name build \
+         -o -name out \) -prune \
          -o -type f -print 2>/dev/null | sed 's|^\./||'
 }
 
@@ -209,7 +216,7 @@ if [ ! -s "$TMP/langmap" ]; then
   echo "(no files of a recognized language)"
 else
   if [ "$TOTAL_FILES" -le 60000 ]; then
-    cut -f2- "$TMP/langmap" | tr '\n' '\0' | xargs -0 wc -l 2>/dev/null \
+    cut -f2- "$TMP/langmap" | grep -Ev "$SENSITIVE_RE" | tr '\n' '\0' | xargs -0 wc -l -- 2>/dev/null \
       | awk '$NF != "total" || NF > 2' > "$TMP/wc"
   else
     echo "(over 60000 files: line counts skipped, file counts only)"
@@ -285,7 +292,7 @@ grep -E '(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|poetry\
 # ---------------------------------------------------------------- tasks
 print_pkg_scripts() {
   if command -v jq >/dev/null 2>&1; then
-    jq -r '(.scripts // {}) | to_entries[] | "  \(.key): \(.value)"' "$1" 2>/dev/null
+    jq -r '(.scripts // {}) | to_entries[] | "  \(.key): \(.value)"' < "$1" 2>/dev/null
   elif command -v python3 >/dev/null 2>&1; then
     python3 -I -c 'import json,sys
 try:
@@ -312,14 +319,14 @@ done
 [ "${N_PKGS:-0}" -gt 5 ] && echo "(+$((N_PKGS - 5)) more package.json files not shown)"
 awk -F/ 'NF <= 2' "$FILES" | grep -E '(^|/)(Makefile|GNUmakefile|makefile)$' | head -3 | while IFS= read -r f; do
   echo "$f targets:"
-  grep -E '^[A-Za-z0-9][A-Za-z0-9_.-]*:([^=]|$)' "$f" 2>/dev/null | cut -d: -f1 | sort -u | head -30 | sed 's/^/  /'
+  grep -E '^[A-Za-z0-9][A-Za-z0-9_.-]*:([^=]|$)' -- "$f" 2>/dev/null | cut -d: -f1 | sort -u | head -30 | sed 's/^/  /'
 done
 awk -F/ 'NF <= 2' "$FILES" | grep -E '(^|/)([Jj]ustfile|\.justfile)$' | head -2 | while IFS= read -r f; do
   echo "$f recipes:"
-  grep -E '^@?[A-Za-z0-9][A-Za-z0-9_-]*( [^:=]*)?:([^=]|$)' "$f" 2>/dev/null | sed 's/^@//' | cut -d: -f1 | awk '{print $1}' | sort -u | head -30 | sed 's/^/  /'
+  grep -E '^@?[A-Za-z0-9][A-Za-z0-9_-]*( [^:=]*)?:([^=]|$)' -- "$f" 2>/dev/null | sed 's/^@//' | cut -d: -f1 | awk '{print $1}' | sort -u | head -30 | sed 's/^/  /'
 done
 awk -F/ 'NF <= 2' "$FILES" | grep -E '(^|/)pyproject\.toml$' | head -3 | while IFS= read -r f; do
-  awk '/^\[(project\.scripts|tool\.poetry\.scripts|tool\.(poe|pdm|hatch\.envs\.[a-z]+)\.(tasks|scripts))\]/ { on = 1; print FILENAME ": " $0; next } /^\[/ { on = 0 } on && NF { print "  " $0 }' "$f" 2>/dev/null | head -25
+  SCAN_F="$f" awk '/^\[(project\.scripts|tool\.poetry\.scripts|tool\.(poe|pdm|hatch\.envs\.[a-z]+)\.(tasks|scripts))\]/ { on = 1; print ENVIRON["SCAN_F"] ": " $0; next } /^\[/ { on = 0 } on && NF { print "  " $0 }' < "$f" 2>/dev/null | head -25
 done
 [ "${N_PKGS:-0}" -eq 0 ] && ! awk -F/ 'NF <= 2' "$FILES" | grep -qE '(^|/)(Makefile|GNUmakefile|makefile|[Jj]ustfile|pyproject\.toml)$' \
   && echo "(none found)"
@@ -350,17 +357,23 @@ grep -E '(^|/)(jest|vitest|playwright|cypress|karma|mocha|ava)\.config\.[a-z]+$|
 # ---------------------------------------------------------------- CI/CD & infra
 section "CI/CD"
 grep -E '^\.github/workflows/[^/]+\.ya?ml$|(^|/)\.gitlab-ci\.yml$|(^|/)Jenkinsfile$|^\.circleci/|(^|/)azure-pipelines\.ya?ml$|(^|/)bitbucket-pipelines\.yml$|(^|/)\.travis\.yml$|^\.buildkite/|^\.drone\.ya?ml$|(^|/)cloudbuild\.ya?ml$|(^|/)buildspec\.ya?ml$|^\.woodpecker|(^|/)\.pre-commit-config\.yaml$|^\.husky/|(^|/)lefthook\.ya?ml$|^\.github/dependabot\.ya?ml$|(^|/)renovate\.json5?$' "$FILES" | sort | head -30 | or_none
-grep -E '^\.github/workflows/[^/]+\.ya?ml$' "$FILES" | head -10 | while IFS= read -r wf; do
-  NAME=$(grep -m1 -E '^name:' "$wf" 2>/dev/null | sed 's/^name:[ ]*//')
+# Triggers for up to 10 workflows; names like test, ci, build, check or lint come first.
+grep -E '^\.github/workflows/[^/]+\.ya?ml$' "$FILES" \
+  | awk '{ b = $0; sub(/.*\//, "", b); print (b ~ /(^|[^a-z])(tests?|ci|build|checks?|lint(ers?)?)([^a-z]|$)/ ? 0 : 1) "\t" $0 }' \
+  | sort | cut -f2- > "$TMP/workflows"
+N_WF=$(wc -l < "$TMP/workflows" | tr -d ' ')
+head -10 "$TMP/workflows" | while IFS= read -r wf; do
+  NAME=$(grep -m1 -E '^name:' -- "$wf" 2>/dev/null | sed 's/^name:[ ]*//')
   # Trigger keys: inline "on: push" / "on: [push, pull_request]", or keys indented under "on:".
   ON=$(awk '
     /^"?on"?:/ { on = 1; sub(/^"?on"?:[ ]*/, ""); gsub(/[][,]/, " "); gsub(/[ \t]+/, " "); sub(/^ /, ""); sub(/ $/, ""); if ($0 ~ /[a-z]/) { print; exit } next }
     on && /^[^ \t#]/ { exit }
     on && ind == "" && /^[ \t]+[a-z_]+:?/ { match($0, /^[ \t]+/); ind = RLENGTH }
     on && /^[ \t]+[a-z_]+:?/ { match($0, /^[ \t]+/); if (RLENGTH == ind) { k = $1; sub(/:.*/, "", k); printf "%s ", k } }
-  ' "$wf" 2>/dev/null)
+  ' < "$wf" 2>/dev/null)
   echo "  $wf -> name: ${NAME:-?} | triggers: ${ON:-?}"
 done
+[ "${N_WF:-0}" -gt 10 ] && echo "  (+$((N_WF - 10)) more workflows; triggers not shown)"
 
 section "Containers, deploy and infrastructure"
 grep -E '(^|/)(Dockerfile[^/]*|[^/]+\.dockerfile|docker-compose[^/]*\.ya?ml|compose\.ya?ml|\.dockerignore|Procfile|fly\.toml|vercel\.json|netlify\.toml|render\.yaml|railway\.json|app\.yaml|serverless\.ya?ml|template\.ya?ml|samconfig\.toml|cdk\.json|Chart\.yaml|skaffold\.yaml|kustomization\.ya?ml|wrangler\.toml|firebase\.json|amplify\.yml|Tiltfile)$|(^|/)(k8s|kubernetes|helm|charts|deploy|deployment|infra|infrastructure|terraform|ansible|pulumi)/' "$FILES" \
@@ -374,7 +387,7 @@ grep -E "$ENV_TEMPLATE_RE"'|(^|/)(config|settings)\.(ya?ml|json|toml|ini)$|(^|/)
 # Variable NAMES only, from env templates (never real .env files, never values).
 awk -F/ 'NF <= 3' "$FILES" | grep -E "$ENV_TEMPLATE_RE" | by_depth | head -3 | while IFS= read -r f; do
   echo "$f variables:"
-  sed -E 's/^[[:space:]]*export[[:space:]]+//' "$f" 2>/dev/null | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' \
+  sed -E 's/^[[:space:]]*export[[:space:]]+//' < "$f" 2>/dev/null | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' \
     | cut -d= -f1 | head -40 | tr '\n' ' ' | sed 's/^/  /'
   echo
 done
@@ -383,8 +396,8 @@ for v in .nvmrc .node-version .python-version .ruby-version .tool-versions; do
 done
 
 section "Sensitive files present in the listing (paths only; contents never read)"
-# Real env files, keys and credential stores. In a git repo, "tracked" means committed.
-SENSITIVE_RE='(^|/)\.env(\.[A-Za-z0-9_-]+)?$|(^|/)[^/]*\.(pem|key|p12|pfx|jks|keystore)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)(credentials|secrets?)(\.[a-z]+)?\.(json|ya?ml|toml)$|(^|/)\.npmrc$|(^|/)\.pypirc$'
+# Real env files, keys and credential stores (SENSITIVE_RE, defined at the top).
+# In a git repo, "tracked" means committed.
 grep -E "$SENSITIVE_RE" "$FILES" | grep -Ev "$ENV_TEMPLATE_RE" | head -20 > "$TMP/sensitive" || true
 if [ -s "$TMP/sensitive" ]; then
   while IFS= read -r f; do

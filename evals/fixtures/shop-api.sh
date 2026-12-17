@@ -125,4 +125,4 @@ jobs:
 YML
 
 printf 'PORT=3000\nDATABASE_URL=postgres://localhost/shop\nSTRIPE_SECRET_KEY=\n' > .env.example
-printf 'STRIPE_SECRET_KEY=sk_live_EVALSECRET4242\n' > .env
+printf 'STRIPE_SECRET_KEY=EVALSECRET4242-not-a-real-key\n' > .env

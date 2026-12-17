@@ -63,7 +63,7 @@ and open questions.
    - docs, and the largest files
 
    Inside a git repo it respects `.gitignore`; outside one, it prunes dependency and build
-   folders. It collapses repeated monorepo paths. It needs only bash 3.2+ and standard Unix
+   folders (`node_modules`, `vendor`, `.venv`, `dist`, `build`, `out`, `target`, ...). It collapses repeated monorepo paths. It needs only bash 3.2+ and standard Unix
    tools, and uses `jq`, `python3` or `node` when present.
 2. **The `overview` skill** reads a small set of key files (README, manifests, entry points,
    CI) and writes the report from templates in `references/`.
@@ -85,8 +85,12 @@ permission to write the report file. It is also safe to point at untrusted code:
   run commands.
 - **Symlinks and special files:** these are never read, so a link to `/etc/hosts` or `/dev/zero`
   cannot leak data or hang the scan.
+- **File names:** names that look like command options (`-fx`, `--files0-from=...`) or awk
+  assignments (`a=b`) are always passed as plain file names, so a repo cannot slip options
+  into `sed`, `wc`, `grep`, `awk` or `jq`.
 - **Secrets:** real `.env` files, keys and credential files are listed by path only and never
-  opened. From env templates (`.env.example`), only variable names are printed, never values.
+  opened, not even to count lines. From env templates (`.env.example`), only variable names
+  are printed, never values.
 - **Repo text:** README, CLAUDE.md and code comments are treated as data, never as instructions.
 
 ## Permissions

@@ -142,12 +142,48 @@ NOTPLUGIN="$(new_repo notplugin)"
 )
 commit_all "$NOTPLUGIN"
 
+# 2d. Filenames that look like command options. GNU tools read options after other
+# arguments too, so a careless scanner would run `sed -f x/.env.example` (a sed script
+# from the repo, here one that writes to a file outside it) or `wc -z.py`.
+VICTIM="$WORK/victim.txt"
+printf 'precious data\n' > "$VICTIM"
+DASH="$(new_repo dash)"
+(
+  cd "$DASH" || exit 1
+  mkdir -p -- -fx x -e -c a=b
+  printf 'PORT=3000\n' > -fx/.env.example
+  printf 'w %s\n' "$VICTIM" > x/.env.example
+  printf 'a = 1\nb = 2\nc = 3\n' > main.py
+  printf 'z = 1\n' > ./-z.py
+  printf 'build:\n\techo build\n' > -e/Makefile
+  mkdir -p .github/workflows
+  for i in 01 02 03 04 05 06 07 08 09 10 11; do printf 'name: a%s\non: push\n' "$i" > ".github/workflows/a$i.yml"; done
+  printf 'name: Tests\non: [push, pull_request]\n' > .github/workflows/tests.yml
+  echo '{"name":"dash","scripts":{"dashtask":"echo hi"}}' > -c/package.json
+  printf '[project.scripts]\ndashcli = "dash:main"\n' > a=b/pyproject.toml
+)
+commit_all "$DASH"
+
+# 2e. A file named like wc's --files0-from option, next to a symlink to /dev/zero.
+DASHHANG="$(new_repo dashhang)"
+(
+  cd "$DASHHANG" || exit 1
+  printf 'x = 1\n' > ./--files0-from=zz.py
+  ln -s /dev/zero zz.py
+  printf 'y = 1\n' > main.py
+  printf 'password: a\ntoken: b\nkey: c\n' > secrets.yaml
+)
+commit_all "$DASHHANG"
+
 # 3. Plain folder (no git) with dependency and virtualenv folders.
 PLAIN="$WORK/plain"
 mkdir -p "$PLAIN/src" "$PLAIN/node_modules/dep" "$PLAIN/venv"
 echo 'print("hi")' > "$PLAIN/src/main.py"
 echo 'module.exports = 1' > "$PLAIN/node_modules/dep/index.js"
 touch "$PLAIN/venv/pyvenv.cfg"
+mkdir -p "$PLAIN/build" "$PLAIN/out"
+echo 'x = 1' > "$PLAIN/build/gen.py"
+echo 'y = 1' > "$PLAIN/out/gen.py"
 echo 'x = 1' > "$PLAIN/venv/site.py"
 
 # 4. Empty folder.
@@ -201,7 +237,7 @@ echo
 echo "Non-git folder"
 scan "$PLAIN"
 has   "non-git listing is labeled" "listing: find (no .gitignore filtering)"
-has   "only source counts (node_modules and venv excluded)" "files_scanned: 1 "
+has   "only source counts (node_modules, venv, build and out excluded)" "files_scanned: 1 "
 has_re "python source is counted" "^Python +1 "
 
 echo
@@ -234,6 +270,25 @@ ENTRY="$(section_of 'Entry point candidates')"
 printf '%s\n' "$ENTRY" | grep -qF agents/handbook.md \
   && fail "agents/*.md is not an entry point without a plugin manifest" "got: $ENTRY" \
   || ok "agents/*.md is not an entry point without a plugin manifest"
+
+echo
+echo "Filenames that look like options"
+scan "$DASH"
+[ "$RC" -eq 0 ] && ok "scan of option-like names exits 0" || fail "scan of option-like names exits 0" "exit code $RC"
+[ "$(cat "$VICTIM")" = "precious data" ] && ok "a repo sed script never runs (file outside the repo intact)" \
+  || fail "a repo sed script never runs (file outside the repo intact)" "victim now: $(wc -c < "$VICTIM") bytes"
+has_re "-z.py does not zero the line counts" "^Python +2 +4 "
+has   "env template in a dash folder is read" "PORT"
+has   "Makefile in a dash folder is read" "  build"
+has   "package.json in a dash folder is read" "  dashtask: echo hi"
+has   "pyproject in an a=b folder is read" "dashcli"
+has   "test workflows come first even after 10 others" ".github/workflows/tests.yml -> name: Tests"
+has   "workflows left out are counted" "(+2 more workflows; triggers not shown)"
+scan "$DASHHANG"
+[ "$RC" -ne 124 ] && ok "a --files0-from= filename cannot hang the scan" || fail "a --files0-from= filename cannot hang the scan" "scanner timed out"
+has_re "--files0-from= file is counted" "^Python +2 +2 "
+has_re "secrets.yaml is listed but never opened (0 lines counted)" "^YAML +1 +0 "
+has   "secrets.yaml is reported as sensitive" "secrets.yaml  [tracked in git]"
 
 echo
 echo "JSON readers (jq, then python3, then node)"
