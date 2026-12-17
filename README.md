@@ -30,10 +30,11 @@ answer, not the full report.
 
 ### Report language
 
-The report is written in the language you write in. With a bare `/overview` in a fresh session,
-it uses Claude Code's configured response language if one is set, otherwise the language of the
-repo's README, and English when that is unclear. Paths, commands and code names are never
-translated.
+The report is written in the language you write in. Only real sentences count: `/overview auth`
+or `/overview src/api` contain no prose, so the report follows your earlier messages in the
+session. In a fresh session it uses Claude Code's configured response language if one is set,
+otherwise the language of the repo's README, and English when that is unclear. Paths, commands
+and code names are never translated.
 
 ### What the quick overview covers
 
