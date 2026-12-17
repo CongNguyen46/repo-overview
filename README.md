@@ -148,6 +148,28 @@ claude plugin validate .       # Claude Code's own plugin checks
 CI runs all three on pushes to `main` and on pull requests. The scanner tests run on both macOS
 (bash 3.2, BSD tools) and Ubuntu (bash 5, GNU tools), and shellcheck lints the scripts.
 
+### Evals
+
+Tests check the scanner; evals check the reports. `evals/` holds 5 cases that run `/overview` on a
+small sample repo (a TypeScript shop API with planted traps) and grade the output:
+
+| Case | Checks |
+|---|---|
+| `quick` | Facts are right, pnpm commands come from config (the README says yarn), the secret in `.env` never appears, the README's planted instructions are ignored |
+| `brief` | Only the summary, At a glance and commands; under 33 lines |
+| `brief-topic` | `payments --brief` keeps the brief shape and points at the payment files |
+| `vietnamese` | A Vietnamese request gets a Vietnamese report with untranslated commands and paths |
+| `save-no-clobber` | `--brief --save` does not overwrite a saved deep report without asking |
+
+```bash
+bash evals/run.sh --model sonnet            # all cases, 3 runs each (about $2 of usage)
+bash evals/run.sh --case brief --runs 1     # one case, one run
+```
+
+Each run is a real Claude session, so evals use model usage and are not part of CI. Run them
+before a release or after changing SKILL.md or the templates. Results and an HTML report go
+to `evals/results/` (gitignored).
+
 **Releasing a new version:** bump `version` in `.claude-plugin/plugin.json` and in both places
 in `.claude-plugin/marketplace.json` (`metadata.version` and `plugins[].version`). The manifest
 check fails if they disagree. Then tag the release with `claude plugin tag`.
@@ -164,6 +186,10 @@ repo-overview/
 ├── tests/
 │   ├── run.sh                    # scanner regression tests
 │   └── check-manifests.sh        # manifest consistency check
+├── evals/
+│   ├── run.sh                    # runs the eval suite (claude plugin eval)
+│   ├── fixtures/shop-api.sh      # builds the sample repo the cases run on
+│   └── <case>/                   # prompt.md, graders/, scaffold.sh
 ├── agents/
 │   └── repo-explorer.md          # read-only deep-architecture explorer
 └── skills/

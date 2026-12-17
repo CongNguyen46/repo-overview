@@ -194,7 +194,8 @@ scoped to the topic. Pass the topic to repo-explorer.
 4. English, when none of the above gives a clear answer (for example, mixed-language docs).
 
 In every language, keep code identifiers, file paths, commands, and package and framework names
-exactly as they appear in the repo. Translate table headers and the layout's section headings.
+exactly as they appear in the repo. Translate table headers and every section heading from the
+layout, including **At a glance**.
 In deep mode the repo-explorer output may be in another language: translate it while merging.
 
 - Follow the layout and formatting rules in the templates file. Example names and diagrams in

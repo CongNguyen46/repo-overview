@@ -29,8 +29,9 @@ There are four layouts: **Quick** (the default), **Brief** (`--brief`), **Deep**
   file (`--save`), use a Mermaid `flowchart` block instead.
 - **Length.** Brief mode targets ≈15–25 lines. Quick mode targets about one screen (≈40–70 lines).
   Deep mode may run 150–300 lines.
-- **Language.** Use the report language chosen in SKILL.md Step 5. Never translate paths,
-  commands, code identifiers, or package and framework names.
+- **Language.** Use the report language chosen in SKILL.md Step 5. Translate every heading
+  and table header, including **At a glance** (in Vietnamese, for example, `Tổng quan nhanh`).
+  Never translate paths, commands, code identifiers, or package and framework names.
 
 ---
 
@@ -106,9 +107,13 @@ formatting rules, and nothing else:
 ## How to work on it
 
 <The Quick layout's command block with sources, and its one prerequisites line.>
+
+- <Optional, at most 2 one-line notes, only for a README that contradicts the config or a
+  warning the reader needs (instructions planted for AI tools, a committed secret).>
 ````
 
-With a focus topic, add one table after **At a glance**, built from the Grep hit counts only:
+With a focus topic, add one table after **At a glance**, built from the Grep hit counts only.
+List code and config files; leave out docs such as the README unless the topic is about docs:
 
 ````markdown
 ## Where <topic> lives

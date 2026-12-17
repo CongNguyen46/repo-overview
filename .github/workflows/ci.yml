@@ -41,7 +41,8 @@ jobs:
       - name: Shellcheck (warnings and errors)
         run: |
           shellcheck --version
-          shellcheck -s bash -S warning skills/overview/scripts/scan-repo.sh tests/*.sh
+          shellcheck -s bash -S warning skills/overview/scripts/scan-repo.sh tests/*.sh \
+            evals/run.sh evals/fixtures/*.sh evals/*/scaffold.sh
 
   validate:
     name: Plugin validate
