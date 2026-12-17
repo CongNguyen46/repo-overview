@@ -100,14 +100,14 @@ list_with_find() {
   find . \( -name node_modules -o -name .git -o -name vendor -o -name target -o -name dist \
          -o -name .venv -o -name __pycache__ -o -name .next -o -name Pods -o -name build \
          -o -name out \) -prune \
-         -o -type f -print 2>/dev/null | sed 's|^\./||'
+         -o -type f -print0 2>/dev/null | tr '\n\0' '\001\n' | sed 's|^\./||'
 }
 
 IS_GIT=0
 LISTING="find (no .gitignore filtering)"
 if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   IS_GIT=1
-  git ls-files -co --exclude-standard -z -- . 2>/dev/null | tr '\0' '\n' > "$FILES.raw"
+  git ls-files -co --exclude-standard -z -- . 2>/dev/null | tr '\n\0' '\001\n' > "$FILES.raw"
   LISTING="git (respects .gitignore)"
   if [ ! -s "$FILES.raw" ]; then
     # The target is itself gitignored (e.g. a scratch folder or nested project).
@@ -117,9 +117,12 @@ if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/n
 else
   list_with_find > "$FILES.raw"
 fi
+# Both listings are NUL-separated; a line break inside a name became \001 above, so a name
+# like "a<LF>../x" stays one path (that no longer exists) instead of splitting into "../x".
 # Keep only regular, non-symlink files that still exist (drops deleted-but-tracked
-# files, symlinks to /dev/zero or outside the repo, FIFOs, submodule dirs).
-grep -Ev "$EXCLUDE_RE" "$FILES.raw" | grep -v '^$' | while IFS= read -r f; do
+# files, symlinks to /dev/zero or outside the repo, FIFOs, submodule dirs), and never a
+# path that could leave the target ("..", absolute).
+grep -Ev "$EXCLUDE_RE" "$FILES.raw" | grep -v '^$' | grep -Ev '(^|/)\.\.(/|$)|^/' | while IFS= read -r f; do
   is_plain_file "$f" && printf '%s\n' "$f"
 done > "$FILES"
 TOTAL_FILES=$(wc -l < "$FILES" | tr -d ' ')
@@ -303,7 +306,7 @@ for k, v in (d.get("scripts") or {}).items():
     print("  %s: %s" % (k, v))' "$1" 2>/dev/null
   elif command -v node >/dev/null 2>&1; then
     # JSON.parse, never require(): the file is data, not code.
-    node -e 'try{const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).scripts||{};for(const k in s)console.log("  "+k+": "+s[k])}catch(e){}' "$1" 2>/dev/null
+    node -e 'try{const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).scripts||{};for(const k in s)console.log("  "+k+": "+s[k])}catch(e){}' -- "$1" 2>/dev/null
   else
     echo "  (jq, python3 and node not found: read $1 directly)"
   fi

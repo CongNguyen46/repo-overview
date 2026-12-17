@@ -111,7 +111,6 @@ MONO="$(new_repo mono)"
 (
   cd "$MONO" || exit 1
   echo '{"name":"root","private":true,"scripts":{"build":"turbo run build"}}' > package.json
-  echo 'packages: ["packages/*"]' > pnpm-workspace.yaml
   for p in alpha beta gamma delta epsilon; do
     mkdir -p "packages/$p/src"
     echo "{\"name\":\"$p\"}" > "packages/$p/package.json"
@@ -168,6 +167,8 @@ DASH="$(new_repo dash)"
   for i in 01 02 03 04 05 06 07 08 09 10 11; do printf 'name: a%s\non: push\n' "$i" > ".github/workflows/a$i.yml"; done
   printf 'name: Tests\non: [push, pull_request]\n' > .github/workflows/tests.yml
   echo '{"name":"dash","scripts":{"dashtask":"echo hi"}}' > -c/package.json
+  mkdir -p -- --n
+  echo '{"name":"dashn","scripts":{"nodetask":"echo n"}}' > --n/package.json
   printf '[project.scripts]\ndashcli = "dash:main"\n' > a=b/pyproject.toml
 )
 commit_all "$DASH"
@@ -182,6 +183,27 @@ DASHHANG="$(new_repo dashhang)"
   printf 'password: a\ntoken: b\nkey: c\n' > secrets.yaml
 )
 commit_all "$DASHHANG"
+
+# 2f. A folder name with a line break followed by "..": a scanner that splits its file list
+# on newlines turns "a<LF>../secret/package.json" into "../secret/package.json", a file
+# outside the repo. The neighbour folder below must never be read.
+NL="$WORK/nl"
+mkdir -p "$NL/secret"
+echo '{"name":"neighbour","scripts":{"leaked-script":"echo leaked"}}' > "$NL/secret/package.json"
+printf 'LEAKED_VAR=1\n' > "$NL/secret/.env.example"
+NLREPO="$(new_repo nl/inner)"
+(
+  cd "$NLREPO" || exit 1
+  d="a
+.."
+  mkdir -p "$d/secret"
+  echo '{"name":"decoy","scripts":{"decoy":"x"}}' > "$d/secret/package.json"
+  printf 'DECOY=1\n' > "$d/secret/.env.example"
+  echo 'print(1)' > main.py
+)
+commit_all "$NLREPO"
+NLPLAIN="$WORK/nl/plain"
+mkdir -p "$NLPLAIN" && cp -R "$NLREPO/." "$NLPLAIN/" && rm -rf "$NLPLAIN/.git"
 
 # 3. Plain folder (no git) with dependency and virtualenv folders.
 PLAIN="$WORK/plain"
@@ -299,6 +321,18 @@ has_re "secrets.yaml is listed but never opened (0 lines counted)" "^YAML +1 +0 
 has   "secrets.yaml is reported as sensitive" "secrets.yaml  [tracked in git]"
 
 echo
+echo "Line breaks in names"
+for target in "$NLREPO" "$NLPLAIN"; do
+  case "$target" in */inner) how="git" ;; *) how="find" ;; esac
+  scan "$target"
+  [ "$RC" -eq 0 ] && ok "$how: scan exits 0" || fail "$how: scan exits 0" "exit code $RC"
+  lacks "$how: a package.json outside the repo is never read" "leaked-script"
+  lacks "$how: an .env.example outside the repo is never read" "LEAKED_VAR"
+  lacks "$how: no path leaves the repo" "../secret"
+  has   "$how: the rest of the repo is still scanned" "main.py"
+done
+
+echo
 echo "JSON readers (jq, then python3, then node)"
 # PATH that hides some tools: a folder of links to every other command on PATH.
 path_without() {
@@ -342,6 +376,11 @@ for reader in jq python3 node; do
   esac
   has "package.json scripts are read with $reader" "$SCRIPT_LINE"
 done
+# node gets the path after `--`, so a folder named like an option is still read.
+if command -v node >/dev/null 2>&1; then
+  OUT="$(PATH="$(path_without jq python3)" bash "$SCAN" "$DASH" 2>&1)"
+  has "node reads package.json in a folder named --n" "  nodetask: echo n"
+fi
 P="$(path_without jq python3 node)"; hidden_ok "$P" jq python3 node; scan_with_path "$P"
 [ "$RC" -eq 0 ] && ok "no JSON reader still scans" || fail "no JSON reader still scans" "exit code $RC"
 has   "no JSON reader says so" "(jq, python3 and node not found: read package.json directly)"
