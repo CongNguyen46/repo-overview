@@ -38,7 +38,18 @@ if [ ! -d "$TARGET" ]; then
 fi
 cd "$TARGET" || exit 1
 
-TMP="$(mktemp -d 2>/dev/null || mktemp -d -t scanrepo)"
+# Scratch folder. Try $TMPDIR first, then the usual system folders: sandboxes often block the
+# default one. Never continue without it: an empty $TMP would put the scratch files at /.
+TMP=""
+for base in "${TMPDIR:-}" /tmp /private/tmp /var/tmp; do
+  [ -n "$base" ] && [ -d "$base" ] || continue
+  TMP="$(mktemp -d "${base%/}/scanrepo.XXXXXX" 2>/dev/null)" && [ -d "$TMP" ] && break
+  TMP=""
+done
+if [ -z "$TMP" ]; then
+  echo "error: cannot create a temporary folder (tried \$TMPDIR, /tmp, /private/tmp, /var/tmp); set TMPDIR to a writable folder" >&2
+  exit 1
+fi
 trap 'rm -rf "$TMP"' EXIT
 FILES="$TMP/files"
 

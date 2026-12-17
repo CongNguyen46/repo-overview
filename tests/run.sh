@@ -236,5 +236,22 @@ printf '%s\n' "$ENTRY" | grep -qF agents/handbook.md \
   || ok "agents/*.md is not an entry point without a plugin manifest"
 
 echo
+echo "Temporary folder"
+# $TMPDIR unusable (as in a sandbox): fall back to another system folder and still scan.
+OLD_TMPDIR="${TMPDIR:-}"
+export TMPDIR="$WORK/no-such-dir"
+scan "$MONO"
+[ "$RC" -eq 0 ] && ok "unusable TMPDIR falls back and scans" || fail "unusable TMPDIR falls back and scans" "exit code $RC"
+has   "fallback scan still lists files" "files_scanned:"
+# No folder can be created at all: stop with a clear error instead of writing to /.
+SHIM="$WORK/shim"; mkdir -p "$SHIM"
+printf '#!/bin/sh\nexit 1\n' > "$SHIM/mktemp"; chmod +x "$SHIM/mktemp"
+OUT="$(PATH="$SHIM:$PATH" bash "$SCAN" "$MONO" 2>&1)"; RC=$?
+[ "$RC" -eq 1 ] && ok "no temp folder exits 1" || fail "no temp folder exits 1" "exit code $RC"
+has   "no temp folder explains the error" "error: cannot create a temporary folder"
+lacks "no temp folder writes nothing at /" "/files"
+if [ -n "$OLD_TMPDIR" ]; then export TMPDIR="$OLD_TMPDIR"; else unset TMPDIR; fi
+
+echo
 printf 'Passed: %d  Failed: %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
