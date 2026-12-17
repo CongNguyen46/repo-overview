@@ -13,9 +13,10 @@ build it, each with the file it comes from.
 | `/overview payments` | Overview focused on one topic |
 | `/overview --save` | Also writes the report to `OVERVIEW.md` (asks first) |
 
-This edition works with Claude Code's built-in Read, Glob and Grep tools only: it ships no
-scripts and runs no shell commands. Repository text is treated as data, never as instructions,
-and real `.env`, key and credential files are listed by path, never opened.
+This edition ships no scripts and runs no shell commands. It reads with Claude Code's Read,
+Glob and Grep tools, through two bundled read-only agents. Only `--save` writes a file, and
+that needs your permission. Repository text is treated as data, never as instructions, and
+real environment, key and credential files are listed by path, never opened.
 
 The full edition adds a fast scanner script for exact line counts and git-aware checks. It is
 installable from GitHub: https://github.com/CongNguyen46/repo-overview
