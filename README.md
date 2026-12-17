@@ -184,7 +184,8 @@ check fails if they disagree. Then tag the release with `claude plugin tag`.
 repo-overview/
 ├── .claude-plugin/
 │   ├── plugin.json               # plugin manifest
-│   └── marketplace.json          # lets /plugin install it from GitHub
+│   ├── marketplace.json          # lets /plugin install it from GitHub
+│   └── icon.png                  # plugin icon (512×512)
 ├── .github/workflows/ci.yml      # tests, shellcheck, plugin validate
 ├── LICENSE
 ├── tests/
